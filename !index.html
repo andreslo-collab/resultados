@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Resultados en Directo · Mundial 2026 Black Edition</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.7"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.26.10/babel.min.js"></script>
+  <script type="importmap">{"imports":{"react":"https://esm.sh/react@18.3.1","react-dom":"https://esm.sh/react-dom@18.3.1","react-dom/client":"https://esm.sh/react-dom@18.3.1/client","lucide-react":"https://esm.sh/lucide-react@0.474.0?external=react"}}</script>
+  <style>
+    body { background: #050505; font-family: Calibri, sans-serif; color: #d1d5db; min-height: 100vh; }
+    .glass-card { background: #111111; border: 1px solid #262626; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.3); }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px;}
+    .title-font { font-family: Calibri, sans-serif; letter-spacing: -0.02em; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module" data-presets="react">
+import React, { useState, useEffect, useMemo } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Trophy, Medal, Users, Activity, ExternalLink, Calendar, Search, Globe } from 'lucide-react';
+
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw_CPjtc4GYZDMZR1YVshnO8BlSVQcnaquoofEJ2IEJB0jCtbtq72m0flWs2tNnJ7CS/exec";
+
+function App() {
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [search, setSearch] = useState('');
+  const [selectedUser, setSelectedUser] = useState(null);
+
+  useEffect(() => {
+    fetch(SCRIPT_URL)
+      .then(res => res.json())
+      .then(json => {
+        const rows = json.length > 0 && json[0][0].toString().toLowerCase().includes('fech') ? json.slice(1) : json;
+        
+        const parsed = rows.filter(r => r[1]).map((r, i) => {
+          let fin = null, diez = [], oct = [], cua = [], sem = [];
+          try { 
+            diez = JSON.parse(r[7] || '[]');
+            oct = JSON.parse(r[8] || '[]');
+            cua = JSON.parse(r[9] || '[]');
+            sem = JSON.parse(r[10] || '[]');
+            fin = JSON.parse(r[11] || 'null'); 
+          } catch(e){} 
+          
+          return {
+            id: i,
+            fecha: r[0],
+            nombre: r[1],
+            campeon: r[2],
+            subcampeon: r[3],
+            tercero: r[4], // Se extrae la columna 4
+            dieciseisavos: diez, octavos: oct, cuartos: cua, semis: sem, final: fin
+          };
+        }).reverse();
+        
+        setData(parsed);
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error(err);
+        setError(err.message);
+        setLoading(false);
+      });
+  }, []);
+
+  const stats = useMemo(() => {
+    const champs = {};
+    const subs = {};
+    const thirds = {};
+    data.forEach(d => {
+      if(d.campeon && d.campeon !== '(sin definir)') champs[d.campeon] = (champs[d.campeon] || 0) + 1;
+      if(d.subcampeon && d.subcampeon !== '(pendiente)') subs[d.subcampeon] = (subs[d.subcampeon] || 0) + 1;
+      if(d.tercero && d.tercero !== '(pendiente)' && d.tercero.trim() !== '') {
+        thirds[d.tercero] = (thirds[d.tercero] || 0) + 1;
+      }
+    });
+
+    const getTop = (obj) => Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    
+    return {
+      total: data.length,
+      topChamps: getTop(champs),
+      topSubs: getTop(subs),
+      topThirds: getTop(thirds)
+    };
+  }, [data]);
+
+  const filteredData = data.filter(d => 
+    (d.nombre || '').toLowerCase().includes(search.toLowerCase()) || 
+    (d.campeon && d.campeon.toLowerCase().includes(search.toLowerCase()))
+  );
+
+  return (
+    <div>
+      {/* Header */}
+      <header className="glass-card" style={{ borderTop: 0, borderLeft: 0, borderRight: 0, borderRadius: 0, position: 'sticky', top: 0, zIndex: 10, background: '#111111', borderColor: '#262626' }}>
+        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ padding: '6px', background: 'rgba(255,255,255,0.04)', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.08)' }}>
+               <Globe size={18} color="#d1d5db" strokeWidth={1.5} />
+            </div>
+            <div>
+              <div className="title-font" style={{ fontWeight: 600, fontSize: 18, color: '#ffffff', letterSpacing: '0.04em', textTransform: 'uppercase' }}>Resultados Mundial 2026</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, background: '#1f2937', border: '1px solid #374151', padding: '6px 12px', borderRadius: 4 }}>
+            <Activity size={14} color="#34d399" /> <span style={{ color: '#34d399', fontWeight: 500 }}>Sincronizado</span>
+          </div>
+        </div>
+      </header>
+
+      <main style={{ maxWidth: 1200, margin: '0 auto', padding: '32px 20px 80px' }}>
+        
+        {loading && <div style={{ textAlign: 'center', padding: '60px 0', color: '#9ca3af' }}>Cargando datos... ⏳</div>}
+        {error && <div style={{ background: '#450a0a', color: '#fca5a5', border: '1px solid #7f1d1d', padding: 20, borderRadius: 8, textAlign: 'center' }}>Error de conexión: {error}</div>}
+
+        {!loading && !error && (
+          <>
+            {/* Top Stats Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 24, marginBottom: 40 }}>
+              <div className="glass-card" style={{ padding: 24 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, color: '#9ca3af' }}>
+                  <Users size={18} color="#9ca3af"/> <h3 style={{ fontWeight: 500, fontSize: 14, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Participantes</h3>
+                </div>
+                <div className="title-font" style={{ fontSize: 36, fontWeight: 600, color: '#ffffff' }}>{stats.total}</div>
+                <div style={{ fontSize: 13, color: '#6b7280', marginTop: 4 }}>Registros procesados</div>
+              </div>
+
+              <div className="glass-card" style={{ padding: 24, borderLeft: '4px solid rgba(245, 158, 11, 0.5)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, color: '#fcd34d' }}>
+                  <Trophy size={18} color="#f59e0b"/> <h3 style={{ fontWeight: 500, fontSize: 14, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Favorito (Campeón)</h3>
+                </div>
+                {stats.topChamps.length > 0 ? (
+                  <>
+                    <div className="title-font" style={{ fontSize: 24, fontWeight: 600, color: '#ffffff', marginBottom: 4 }}>{stats.topChamps[0][0]}</div>
+                    <div style={{ fontSize: 13, color: '#9ca3af' }}>Frecuencia de selección: {stats.topChamps[0][1]}</div>
+                  </>
+                ) : <div style={{ color: '#6b7280' }}>Sin datos insuficientes</div>}
+              </div>
+
+              <div className="glass-card" style={{ padding: 24, borderLeft: '4px solid rgba(209, 213, 219, 0.5)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, color: '#d1d5db' }}>
+                  <Medal size={18} color="#d1d5db"/> <h3 style={{ fontWeight: 500, fontSize: 14, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Favorito (Subcampeón)</h3>
+                </div>
+                {stats.topSubs.length > 0 ? (
+                  <>
+                    <div className="title-font" style={{ fontSize: 24, fontWeight: 600, color: '#ffffff', marginBottom: 4 }}>{stats.topSubs[0][0]}</div>
+                    <div style={{ fontSize: 13, color: '#9ca3af' }}>Frecuencia de selección: {stats.topSubs[0][1]}</div>
+                  </>
+                ) : <div style={{ color: '#6b7280' }}>Datos insuficientes</div>}
+              </div>
+
+              <div className="glass-card" style={{ padding: 24, borderLeft: '4px solid rgba(249, 115, 22, 0.5)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, color: '#fb923c' }}>
+                  <Medal size={18} color="#f97316"/> <h3 style={{ fontWeight: 500, fontSize: 14, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Favorito (Tercero)</h3>
+                </div>
+                {stats.topThirds.length > 0 ? (
+                  <>
+                    <div className="title-font" style={{ fontSize: 24, fontWeight: 600, color: '#ffffff', marginBottom: 4 }}>{stats.topThirds[0][0]}</div>
+                    <div style={{ fontSize: 13, color: '#9ca3af' }}>Frecuencia de selección: {stats.topThirds[0][1]}</div>
+                  </>
+                ) : <div style={{ color: '#6b7280' }}>Datos insuficientes</div>}
+              </div>
+            </div>
+
+            {/* Listado de Tablas */}
+            <div className="glass-card" style={{ padding: '24px 0', overflow: 'hidden' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', marginBottom: 20, gap: 16 }}>
+                <h2 className="title-font" style={{ fontSize: 22, fontWeight: 600, color: '#ffffff' }}>Registro de Pronósticos</h2>
+                <div style={{ position: 'relative' }}>
+                  <Search size={16} color="#6b7280" style={{ position: 'absolute', left: 12, top: 10 }}/>
+                  <input type="text" placeholder="Filtrar analista o país..." 
+                    value={search} onChange={e=>setSearch(e.target.value)}
+                    style={{ background: '#0a0a0a', border: '1px solid #333333', color: '#ffffff', borderRadius: 4, padding: '8px 12px 8px 36px', outline: 'none', fontSize: 14, width: 240 }} />
+                </div>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: 600 }}>
+                  <thead>
+                    <tr style={{ background: '#0a0a0a', borderBottom: '1px solid #262626', borderTop: '1px solid #262626' }}>
+                      <th style={{ padding: '14px 24px', color: '#9ca3af', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing:'0.05em' }}>Analista</th>
+                      <th style={{ padding: '14px 24px', color: '#9ca3af', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing:'0.05em' }}>Campeón Proyectado</th>
+                      <th style={{ padding: '14px 24px', color: '#9ca3af', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing:'0.05em' }}>Subcampeón</th>
+                      <th style={{ padding: '14px 24px', color: '#9ca3af', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing:'0.05em' }}>Tercero</th>
+                      <th style={{ padding: '14px 24px', color: '#9ca3af', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing:'0.05em' }}>Fecha de Ingreso</th>
+                      <th style={{ padding: '14px 24px', color: '#9ca3af', fontSize: 12, fontWeight: 600, textAlign: 'right' }}>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredData.length === 0 ? (
+                      <tr><td colSpan="6" style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>No existen registros que coincidan con la búsqueda.</td></tr>
+                    ) : filteredData.map((row, idx) => (
+                      <tr key={row.id} style={{ borderBottom: '1px solid #1a1a1a', background: idx % 2 === 0 ? '#111111' : '#0d0d0d', transition: 'background 0.1s' }}
+                          onMouseOver={e=>e.currentTarget.style.background='#1f1f1f'}
+                          onMouseOut={e=>e.currentTarget.style.background=idx % 2 === 0 ? '#111111' : '#0d0d0d'}>
+                        <td style={{ padding: '16px 24px', fontWeight: 500, color: '#ffffff' }}>{row.nombre}</td>
+                        <td style={{ padding: '16px 24px', fontWeight: 600, color: '#ffffff' }}>{row.campeon}</td>
+                        <td style={{ padding: '16px 24px', color: '#9ca3af' }}>{row.subcampeon}</td>
+                        <td style={{ padding: '16px 24px', color: '#fb923c' }}>{row.tercero}</td>
+                        <td style={{ padding: '16px 24px', fontSize: 13, color: '#6b7280' }}>
+                          {new Date(row.fecha).toLocaleDateString() || row.fecha}
+                        </td>
+                        <td style={{ padding: '16px 24px', textAlign: 'right' }}>
+                      <button onClick={() => setSelectedUser(row)}
+                            style={{ background: 'rgba(255, 255, 255, 0.05)', color: '#d1d5db', border: '1px solid rgba(255, 255, 255, 0.15)', padding: '6px 14px', borderRadius: 4, fontSize: 13, fontWeight: 500, cursor: 'pointer', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.5)', transition: 'all 0.2s' }}
+                            onMouseOver={e => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)'; e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.3)'; e.currentTarget.style.color = '#ffffff'; }}
+                            onMouseOut={e => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'; e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.15)'; e.currentTarget.style.color = '#d1d5db'; }}>
+                            Ver Desglose
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+      </main>
+
+      {/* Modal Detalles */}
+      {selectedUser && (
+        <div className="modal-overlay" onClick={() => setSelectedUser(null)}>
+          <div className="glass-card" style={{ width: '100%', maxWidth: 840, maxHeight: '90vh', display: 'flex', flexDirection: 'column', background: '#111111', position: 'relative', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.3)' }} onClick={e=>e.stopPropagation()}>
+            <div style={{ padding: '24px 32px', borderBottom: '1px solid #262626', flexShrink: 0, position: 'relative', background: '#0a0a0a', borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
+              <button onClick={() => setSelectedUser(null)} style={{ position:'absolute', top: 24, right: 24, background: 'none', border:'none', color:'#6b7280', fontSize: 24, cursor: 'pointer' }}>✕</button>
+              <h2 className="title-font" style={{ fontSize: 22, fontWeight: 600, marginBottom: 4, color: '#ffffff' }}>Análisis de Proyección: {selectedUser.nombre}</h2>
+              <div style={{ fontSize: 13, color: '#9ca3af' }}>Fecha de registro: {new Date(selectedUser.fecha).toLocaleDateString() || selectedUser.fecha}</div>
+            </div>
+            
+            <div style={{ padding: '32px', overflowY: 'auto', flex: 1 }}>
+              {/* Campeón Header */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#1a1a1a', border: '1px solid #333333', borderRadius: 8, padding: '24px 32px', marginBottom: 32 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', color: '#9ca3af', textTransform: 'uppercase', marginBottom: 4 }}>Proyección al Título</div>
+                  <div className="title-font" style={{ fontSize: 32, fontWeight: 700, color: '#ffffff' }}>{selectedUser.campeon}</div>
+                </div>
+                <div style={{ width: 48, height: 48, borderRadius: '50%', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Trophy size={20} color="#111111" />
+                </div>
+              </div>
+
+              {/* Rondas Render */}
+              <RoundList title="Dieciseisavos de Final (R32)" matches={selectedUser.dieciseisavos} />
+              <RoundList title="Octavos de Final (R16)" matches={selectedUser.octavos} />
+              <RoundList title="Cuartos de Final (QF)" matches={selectedUser.cuartos} />
+              <RoundList title="Semifinales (SF)" matches={selectedUser.semis} />
+              {/* Podio Final */}
+              {selectedUser.campeon && (
+                <div style={{ marginBottom: 32 }}>
+                  <h3 className="title-font" style={{ fontSize: 16, fontWeight: 600, color: '#ffffff', marginBottom: 16, borderBottom: '1px solid #262626', paddingBottom: 8 }}>Podio Final de Competición</h3>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+                    <div style={{ background: 'rgba(245, 158, 11, 0.05)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: 6, padding: '16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+                      <div style={{ fontSize: 11, color: '#fcd34d', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>🏆 Campeón</div>
+                      <div className="title-font" style={{ fontSize: 20, fontWeight: 700, color: '#ffffff' }}>{selectedUser.campeon}</div>
+                    </div>
+                    <div style={{ background: 'rgba(209, 213, 219, 0.05)', border: '1px solid rgba(209, 213, 219, 0.3)', borderRadius: 6, padding: '16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+                      <div style={{ fontSize: 11, color: '#d1d5db', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>🥈 Subcampeón</div>
+                      <div className="title-font" style={{ fontSize: 18, fontWeight: 600, color: '#ffffff' }}>{selectedUser.subcampeon}</div>
+                    </div>
+                    <div style={{ background: 'rgba(249, 115, 22, 0.05)', border: '1px solid rgba(249, 115, 22, 0.3)', borderRadius: 6, padding: '16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+                      <div style={{ fontSize: 11, color: '#fdba74', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>🥉 Tercer Puesto</div>
+                      <div className="title-font" style={{ fontSize: 18, fontWeight: 600, color: '#ffffff' }}>{selectedUser.tercero}</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
+
+const RoundList = ({ matches, title }) => {
+  if (!matches || !matches.length) return null;
+  return (
+    <div style={{ marginBottom: 32 }}>
+      <h3 className="title-font" style={{ fontSize: 16, fontWeight: 600, color: '#ffffff', marginBottom: 16, borderBottom: '1px solid #262626', paddingBottom: 8 }}>{title}</h3>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+        {matches.map(m => (
+          <div key={m.llave} style={{ background: '#0a0a0a', border: '1px solid #262626', borderRadius: 6, padding: '14px 16px', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.3)' }}>
+             <div style={{ fontSize: 10, color: '#6b7280', fontWeight: 600, marginBottom: 10, letterSpacing: '0.05em' }}>M{m.llave.replace(/\D/g,'')}</div>
+             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14, marginBottom: 10 }}>
+                <span style={{ color: (m.ganador && m.ganador !== '?' && m.local !== m.ganador) ? '#6b7280' : '#ffffff', fontWeight: m.local === m.ganador ? 600 : 400 }}>{m.local || '?'}</span>
+                <span style={{ color: '#4b5563', fontSize: 10, fontWeight: 600 }}>VS</span>
+                <span style={{ color: (m.ganador && m.ganador !== '?' && m.visitante !== m.ganador) ? '#6b7280' : '#ffffff', fontWeight: m.visitante === m.ganador ? 600 : 400 }}>{m.visitante || '?'}</span>
+             </div>
+             {m.ganador && m.ganador !== '?' ? (
+               <div style={{ fontSize: 11, color: '#34d399', fontWeight: 600, background: 'rgba(52, 211, 153, 0.1)', border: '1px solid rgba(52, 211, 153, 0.25)', display: 'inline-block', padding: '4px 10px', borderRadius: 4 }}>
+                 Avanza: <span style={{ color: '#34d399' }}>{m.ganador}</span>
+               </div>
+             ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
